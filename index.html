@@ -1,0 +1,1714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Article Tracker — Submission Manager</title>
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231a1a2e'/%3E%3Cpath d='M8 10h16M8 16h10M8 22h13' stroke='%2364ffda' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='24' cy='22' r='4' fill='%2364ffda'/%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script>window.__ENV__ = { SUPABASE_URL: '', SUPABASE_ANON_KEY: '' };</script>
+  <script src="env-config.js"></script>
+
+  <style>
+    /* ── Design Tokens ─────────────────────────────────── */
+    :root {
+      --ink:        #0d0d1a;
+      --ink-2:      #1e1e35;
+      --ink-3:      #2c2c4a;
+      --surface:    #12122a;
+      --surface-2:  #1a1a38;
+      --border:     rgba(100,255,218,.10);
+      --border-2:   rgba(255,255,255,.07);
+      --accent:     #64ffda;
+      --accent-dim: rgba(100,255,218,.13);
+      --accent-glow:rgba(100,255,218,.32);
+      --rose:       #ff6b8a;
+      --rose-dim:   rgba(255,107,138,.13);
+      --gold:       #ffd166;
+      --gold-dim:   rgba(255,209,102,.13);
+      --violet:     #b388ff;
+      --violet-dim: rgba(179,136,255,.13);
+      --sky:        #7dd3fc;
+      --sky-dim:    rgba(125,211,252,.13);
+      --orange:     #fb923c;
+      --orange-dim: rgba(251,146,60,.13);
+      --text:       #e8e8f4;
+      --text-muted: #7878a0;
+      --text-dim:   #5a5a80;
+      --radius:     14px;
+      --radius-sm:  8px;
+      --shadow:     0 8px 40px rgba(0,0,0,.55);
+      --transition: .2s cubic-bezier(.4,0,.2,1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--ink);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background:
+        radial-gradient(ellipse 70% 50% at 80% 10%, rgba(100,255,218,.06) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 60% at 10% 80%, rgba(179,136,255,.05) 0%, transparent 55%),
+        radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,107,138,.03) 0%, transparent 60%);
+    }
+
+    .app { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* ── Topbar ──────────────────────────────────────── */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(13,13,26,.92);
+      backdrop-filter: blur(14px);
+      position: sticky; top: 0; z-index: 200;
+      gap: 12px;
+    }
+
+    .logo { display: flex; align-items: center; gap: 11px; flex-shrink: 0; }
+
+    .logo-icon {
+      width: 34px; height: 34px;
+      background: var(--accent-dim);
+      border: 1.5px solid var(--accent);
+      border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .logo-icon svg { width: 18px; height: 18px; }
+
+    .logo-text {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.15rem; letter-spacing: -.01em; color: var(--text);
+    }
+    .logo-text span { color: var(--accent); }
+
+    .topbar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .conn-pill {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 99px;
+      font-size: .75rem; font-weight: 500; letter-spacing: .02em;
+      border: 1px solid transparent; transition: var(--transition);
+    }
+    .conn-pill.connected    { background: rgba(100,255,218,.09); border-color: rgba(100,255,218,.22); color: var(--accent); }
+    .conn-pill.disconnected { background: rgba(255,107,138,.09); border-color: rgba(255,107,138,.22); color: var(--rose); }
+    .conn-pill.connecting   { background: rgba(255,209,102,.09); border-color: rgba(255,209,102,.22); color: var(--gold); }
+    .conn-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .conn-pill.connected .conn-dot { animation: pulse 2s infinite; }
+
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
+
+    /* ── Buttons ─────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 9px 18px; border-radius: var(--radius-sm);
+      font-family: 'DM Sans', sans-serif;
+      font-size: .86rem; font-weight: 500;
+      cursor: pointer; border: 1px solid transparent;
+      transition: var(--transition); white-space: nowrap;
+      min-height: 40px; -webkit-tap-highlight-color: transparent;
+    }
+    .btn-primary { background: var(--accent); color: var(--ink); border-color: var(--accent); }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 0 20px var(--accent-glow); }
+    .btn-ghost   { background: transparent; color: var(--text-muted); border-color: var(--border-2); }
+    .btn-ghost:hover { background: var(--surface-2); color: var(--text); }
+    .btn-danger  { background: var(--rose-dim); color: var(--rose); border-color: rgba(255,107,138,.28); }
+    .btn-danger:hover { background: rgba(255,107,138,.22); }
+    .btn-sm { padding: 7px 13px; font-size: .8rem; border-radius: 7px; min-height: 36px; }
+    .btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+    /* ── Hero ────────────────────────────────────────── */
+    .hero {
+      padding: 32px 28px 20px;
+      display: grid; grid-template-columns: 1fr auto;
+      gap: 16px; align-items: end;
+    }
+    .hero-label {
+      font-size: .72rem; font-weight: 500; letter-spacing: .14em;
+      text-transform: uppercase; color: var(--accent); margin-bottom: 6px;
+    }
+    .hero-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(1.6rem, 3.5vw, 2.6rem);
+      line-height: 1.15; color: var(--text);
+    }
+    .hero-title em { font-style: italic; color: var(--accent); }
+    .hero-sub { margin-top: 8px; font-size: .9rem; color: var(--text-muted); font-weight: 300; }
+
+    /* ── Stats ───────────────────────────────────────── */
+    .stats-row { display: flex; gap: 10px; flex-wrap: wrap; padding: 0 28px 20px; }
+
+    .stat-card {
+      flex: 1; min-width: 90px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 3px;
+      position: relative; overflow: hidden;
+      transition: var(--transition); cursor: default;
+    }
+    .stat-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: var(--accent-color, var(--accent)); opacity: .7;
+    }
+    .stat-card:hover { transform: translateY(-2px); border-color: var(--border-2); }
+    .stat-value { font-family: 'DM Serif Display', serif; font-size: 1.75rem; color: var(--text); line-height: 1; }
+    .stat-label { font-size: .72rem; color: var(--text-muted); white-space: nowrap; }
+    .stat-card.clr-accent  { --accent-color: var(--accent); }
+    .stat-card.clr-rose    { --accent-color: var(--rose); }
+    .stat-card.clr-gold    { --accent-color: var(--gold); }
+    .stat-card.clr-violet  { --accent-color: var(--violet); }
+    .stat-card.clr-sky     { --accent-color: var(--sky); }
+    .stat-card.clr-orange  { --accent-color: var(--orange); }
+
+    /* ── Filter / Toolbar ────────────────────────────── */
+    .toolbar { padding: 0 28px 14px; display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+
+    .search-wrap { flex: 1; min-width: 180px; position: relative; }
+    .search-wrap svg {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      width: 15px; height: 15px; color: var(--text-muted); pointer-events: none;
+    }
+    .search-wrap input {
+      width: 100%; padding: 9px 12px 9px 36px;
+      background: var(--surface-2); border: 1px solid var(--border-2);
+      border-radius: var(--radius-sm); color: var(--text);
+      font-family: 'DM Sans', sans-serif; font-size: .86rem;
+      transition: var(--transition); min-height: 40px;
+    }
+    .search-wrap input:focus { outline: none; border-color: rgba(100,255,218,.35); box-shadow: 0 0 0 3px rgba(100,255,218,.07); }
+    .search-wrap input::placeholder { color: var(--text-muted); }
+
+    .filter-select {
+      padding: 9px 12px;
+      background: var(--surface-2); border: 1px solid var(--border-2);
+      border-radius: var(--radius-sm); color: var(--text);
+      font-family: 'DM Sans', sans-serif; font-size: .84rem;
+      cursor: pointer; transition: var(--transition); min-height: 40px;
+      -webkit-appearance: none; appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%237878a0' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 10px center; background-size: 14px;
+      padding-right: 32px;
+    }
+    .filter-select:focus { outline: none; border-color: rgba(100,255,218,.35); }
+    .filter-select option { background: #1a1a38; color: var(--text); }
+
+    .filter-toggle-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 14px; border-radius: var(--radius-sm);
+      background: var(--surface-2); border: 1px solid var(--border-2);
+      color: var(--text-muted); font-size: .84rem; font-weight: 500;
+      cursor: pointer; transition: var(--transition); min-height: 40px;
+      font-family: 'DM Sans', sans-serif; white-space: nowrap;
+    }
+    .filter-toggle-btn:hover { color: var(--text); border-color: rgba(255,255,255,.15); }
+    .filter-toggle-btn.active { color: var(--accent); border-color: rgba(100,255,218,.3); background: var(--accent-dim); }
+    .filter-toggle-btn svg { width: 14px; height: 14px; }
+
+    .filters-panel {
+      padding: 0 28px;
+      max-height: 0; overflow: hidden;
+      transition: max-height .3s cubic-bezier(.4,0,.2,1), padding .3s;
+    }
+    .filters-panel.open { max-height: 200px; padding-bottom: 14px; }
+
+    .filters-inner {
+      display: flex; gap: 8px; flex-wrap: wrap;
+      padding: 14px 16px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .filter-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 11px; border-radius: 99px;
+      font-size: .78rem; font-weight: 500;
+      cursor: pointer; transition: var(--transition);
+      border: 1px solid transparent;
+      background: var(--ink-3); color: var(--text-muted);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .filter-chip:hover { color: var(--text); border-color: var(--border-2); }
+    .filter-chip.active { background: var(--accent-dim); color: var(--accent); border-color: rgba(100,255,218,.3); }
+    .filter-chip.rose { --fc-bg: var(--rose-dim); --fc-color: var(--rose); --fc-border: rgba(255,107,138,.3); }
+    .filter-chip.gold { --fc-bg: var(--gold-dim); --fc-color: var(--gold); --fc-border: rgba(255,209,102,.3); }
+    .filter-chip.violet { --fc-bg: var(--violet-dim); --fc-color: var(--violet); --fc-border: rgba(179,136,255,.3); }
+    .filter-chip.rose.active  { background: var(--fc-bg); color: var(--fc-color); border-color: var(--fc-border); }
+    .filter-chip.gold.active  { background: var(--fc-bg); color: var(--fc-color); border-color: var(--fc-border); }
+    .filter-chip.violet.active { background: var(--fc-bg); color: var(--fc-color); border-color: var(--fc-border); }
+
+    .filter-group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .filter-group-label { font-size: .7rem; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; margin-right: 2px; }
+    .filter-divider { width: 1px; background: var(--border-2); align-self: stretch; margin: 0 4px; }
+
+    /* ── Active filter badges ────────────────────────── */
+    .active-filters { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 28px 10px; }
+    .af-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px 3px 11px; border-radius: 99px;
+      background: var(--accent-dim); color: var(--accent);
+      border: 1px solid rgba(100,255,218,.25);
+      font-size: .74rem; font-weight: 500;
+    }
+    .af-remove { cursor: pointer; opacity: .7; line-height: 1; font-size: 1rem; }
+    .af-remove:hover { opacity: 1; }
+
+    /* ── Table ───────────────────────────────────────── */
+    .table-wrap { padding: 0 28px 28px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .sub-table {
+      width: 100%; border-collapse: collapse;
+      font-size: .84rem; min-width: 680px;
+    }
+    .sub-table thead tr { border-bottom: 1px solid var(--border); }
+    .sub-table th {
+      text-align: left; padding: 10px 12px;
+      color: var(--text-muted); font-size: .72rem; font-weight: 600;
+      letter-spacing: .06em; text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .sub-table th.sortable { cursor: pointer; user-select: none; }
+    .sub-table th.sortable:hover { color: var(--text); }
+    .sub-table th.sort-asc::after  { content: ' ↑'; color: var(--accent); }
+    .sub-table th.sort-desc::after { content: ' ↓'; color: var(--accent); }
+
+    .sub-table tbody tr {
+      border-bottom: 1px solid rgba(255,255,255,.04);
+      transition: var(--transition);
+      animation: fadeRow .25s both;
+    }
+    @keyframes fadeRow { from { opacity:0; transform: translateY(6px); } }
+    .sub-table tbody tr:hover { background: rgba(255,255,255,.025); }
+
+    .sub-table td { padding: 11px 12px; vertical-align: middle; }
+
+    .site-name { font-weight: 500; color: var(--text); }
+    .site-client { font-size: .78rem; color: var(--text-muted); margin-top: 1px; }
+    .site-link a {
+      font-size: .75rem; color: var(--text-dim);
+      text-decoration: none; display: inline-flex; align-items: center; gap: 3px;
+      transition: var(--transition); margin-top: 2px;
+    }
+    .site-link a:hover { color: var(--accent); }
+
+    /* ── Badges ──────────────────────────────────────── */
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 99px;
+      font-size: .72rem; font-weight: 600; letter-spacing: .02em;
+      white-space: nowrap;
+    }
+    /* Publication / overall status */
+    .badge-Open       { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(100,255,218,.25); }
+    .badge-Closed     { background: var(--rose-dim);   color: var(--rose);   border: 1px solid rgba(255,107,138,.25); }
+    .badge-Submitted  { background: var(--sky-dim);    color: var(--sky);    border: 1px solid rgba(125,211,252,.25); }
+    .badge-Accepted   { background: var(--violet-dim); color: var(--violet); border: 1px solid rgba(179,136,255,.25); }
+    .badge-Rejected   { background: var(--rose-dim);   color: var(--rose);   border: 1px solid rgba(255,107,138,.25); }
+    .badge-Pending    { background: var(--gold-dim);   color: var(--gold);   border: 1px solid rgba(255,209,102,.25); }
+    .badge-Published  { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(100,255,218,.25); }
+    .badge-Declined   { background: var(--rose-dim);   color: var(--rose);   border: 1px solid rgba(255,107,138,.25); }
+    /* Draft status */
+    .badge-draft-Not-Started      { background: rgba(120,120,160,.15); color: var(--text-muted); border: 1px solid rgba(120,120,160,.2); }
+    .badge-draft-In-Progress      { background: var(--sky-dim);    color: var(--sky);    border: 1px solid rgba(125,211,252,.25); }
+    .badge-draft-Ready-for-Review { background: var(--gold-dim);   color: var(--gold);   border: 1px solid rgba(255,209,102,.25); }
+    .badge-draft-Needs-Revision   { background: var(--rose-dim);   color: var(--rose);   border: 1px solid rgba(255,107,138,.25); }
+    /* QA status */
+    .badge-qa-Pending-QA { background: rgba(120,120,160,.15); color: var(--text-muted); border: 1px solid rgba(120,120,160,.2); }
+    .badge-qa-In-QA      { background: var(--violet-dim); color: var(--violet); border: 1px solid rgba(179,136,255,.25); }
+    .badge-qa-Approved   { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(100,255,218,.25); }
+    .badge-qa-Rejected   { background: var(--rose-dim);   color: var(--rose);   border: 1px solid rgba(255,107,138,.25); }
+    /* Payment status */
+    .badge-pay-Pending  { background: var(--gold-dim);   color: var(--gold);   border: 1px solid rgba(255,209,102,.25); }
+    .badge-pay-Invoiced { background: var(--sky-dim);    color: var(--sky);    border: 1px solid rgba(125,211,252,.25); }
+    .badge-pay-Paid     { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(100,255,218,.25); }
+    /* Priority */
+    .badge-pri-Low    { background: rgba(120,120,160,.12); color: var(--text-dim); border: 1px solid rgba(120,120,160,.18); font-size: .66rem; }
+    .badge-pri-Medium { background: var(--gold-dim);   color: var(--gold);   border: 1px solid rgba(255,209,102,.22); font-size: .66rem; }
+    .badge-pri-High   { background: var(--rose-dim);   color: var(--rose);   border: 1px solid rgba(255,107,138,.22); font-size: .66rem; }
+    /* Content type */
+    .badge-type-Blog   { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(100,255,218,.22); font-size: .66rem; }
+    .badge-type-SEO    { background: var(--sky-dim);    color: var(--sky);    border: 1px solid rgba(125,211,252,.22); font-size: .66rem; }
+    .badge-type-Copy   { background: var(--violet-dim); color: var(--violet); border: 1px solid rgba(179,136,255,.22); font-size: .66rem; }
+    .badge-type-Script { background: var(--orange-dim); color: var(--orange); border: 1px solid rgba(251,146,60,.22); font-size: .66rem; }
+
+    .badge-group { display: flex; gap: 4px; flex-wrap: wrap; }
+
+    /* ── Row actions ─────────────────────────────────── */
+    .row-actions { display: flex; gap: 4px; }
+    .icon-btn {
+      width: 32px; height: 32px; border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      border: 1px solid transparent; cursor: pointer;
+      transition: var(--transition); background: transparent;
+    }
+    .icon-btn svg { width: 14px; height: 14px; }
+    .icon-btn.view   { color: var(--text-muted); }
+    .icon-btn.edit   { color: var(--text-muted); }
+    .icon-btn.delete { color: var(--text-muted); }
+    .icon-btn.view:hover   { background: var(--accent-dim); color: var(--accent); border-color: rgba(100,255,218,.25); }
+    .icon-btn.edit:hover   { background: var(--violet-dim); color: var(--violet); border-color: rgba(179,136,255,.25); }
+    .icon-btn.delete:hover { background: var(--rose-dim);   color: var(--rose);   border-color: rgba(255,107,138,.25); }
+
+    /* ── Empty / Loading ─────────────────────────────── */
+    .loading-row td, .empty-state { text-align: center; color: var(--text-muted); padding: 48px 20px; }
+    .spinner {
+      display: inline-block; width: 18px; height: 18px;
+      border: 2px solid rgba(100,255,218,.2); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin .7s linear infinite; margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .empty-icon { width: 52px; height: 52px; margin: 0 auto 14px; opacity: .3; }
+    .empty-icon svg { width: 100%; height: 100%; }
+    .empty-state h3 { font-family: 'DM Serif Display', serif; font-size: 1.1rem; margin-bottom: 6px; }
+    .empty-state p  { font-size: .85rem; }
+
+    /* ── Mobile Cards ────────────────────────────────── */
+    .card-list { display: none; padding: 0 16px 90px; gap: 10px; flex-direction: column; }
+
+    .sub-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: var(--transition);
+      animation: fadeRow .25s both;
+    }
+    .sub-card:hover { border-color: var(--border-2); }
+
+    .sub-card-body { padding: 14px 16px 10px; cursor: pointer; }
+    .sub-card-top  { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .sub-card-name { font-weight: 600; font-size: .95rem; color: var(--text); }
+    .sub-card-client { font-size: .78rem; color: var(--text-muted); margin-top: 2px; }
+
+    .sub-card-badges { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+
+    .sub-card-row {
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .sub-card-row-label { font-size: .7rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: .06em; }
+
+    .sub-card-footer {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-top: 8px; border-top: 1px solid var(--border);
+      flex-wrap: wrap; gap: 6px;
+    }
+    .card-ext-link {
+      font-size: .75rem; color: var(--text-dim); text-decoration: none;
+      display: inline-flex; align-items: center; gap: 4px;
+      transition: var(--transition);
+    }
+    .card-ext-link:hover { color: var(--accent); }
+    .card-deadline { font-size: .75rem; color: var(--text-dim); display: inline-flex; align-items: center; gap: 3px; }
+
+    .sub-card-actions { display: flex; border-top: 1px solid var(--border); }
+    .card-act {
+      flex: 1; padding: 10px 6px;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      font-size: .78rem; font-weight: 500; cursor: pointer;
+      background: transparent; border: none; transition: var(--transition);
+      -webkit-tap-highlight-color: transparent; border-right: 1px solid var(--border);
+    }
+    .card-act:last-child { border-right: none; }
+    .card-act svg { width: 14px; height: 14px; }
+    .ca-view  { color: var(--text-muted); } .ca-view:hover  { color: var(--accent); background: var(--accent-dim); }
+    .ca-edit  { color: var(--text-muted); } .ca-edit:hover  { color: var(--violet); background: var(--violet-dim); }
+    .ca-del   { color: var(--text-muted); } .ca-del:hover   { color: var(--rose); background: var(--rose-dim); }
+    .card-empty { text-align: center; padding: 52px 20px; color: var(--text-muted); }
+
+    /* ── Modals ──────────────────────────────────────── */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 300;
+      background: rgba(0,0,0,.65); backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px; opacity: 0; pointer-events: none;
+      transition: opacity .22s;
+    }
+    .modal-backdrop.open { opacity: 1; pointer-events: all; }
+
+    .modal {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; width: 100%; max-width: 680px;
+      max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow);
+      transform: translateY(16px) scale(.97); transition: transform .25s;
+    }
+    .modal-backdrop.open .modal { transform: translateY(0) scale(1); }
+    .modal-lg { max-width: 820px; }
+
+    .modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 24px 16px; border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; background: var(--surface); z-index: 10;
+      border-radius: 18px 18px 0 0;
+    }
+    .modal-header h2 { font-family: 'DM Serif Display', serif; font-size: 1.25rem; }
+
+    .modal-close {
+      width: 34px; height: 34px; border-radius: 8px;
+      background: transparent; border: 1px solid var(--border-2);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--text-muted); transition: var(--transition);
+    }
+    .modal-close:hover { background: var(--rose-dim); color: var(--rose); border-color: rgba(255,107,138,.28); }
+    .modal-close svg { width: 15px; height: 15px; }
+
+    .modal-body { padding: 20px 24px 24px; }
+    .modal-footer { display: flex; gap: 8px; justify-content: flex-end; padding-top: 20px; border-top: 1px solid var(--border); }
+
+    /* ── Form ────────────────────────────────────────── */
+    .form-section { margin-bottom: 20px; }
+    .form-section-label {
+      font-size: .7rem; font-weight: 600; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--text-muted);
+      margin-bottom: 10px; display: flex; align-items: center; gap: 8px;
+    }
+    .form-section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-grid.single { grid-template-columns: 1fr; }
+    .form-grid.thirds { grid-template-columns: 1fr 1fr 1fr; }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group.full { grid-column: 1 / -1; }
+
+    label {
+      font-size: .78rem; font-weight: 500; color: var(--text-muted);
+      display: flex; align-items: center; gap: 5px;
+    }
+    .req { color: var(--rose); font-size: .85em; }
+
+    input[type="text"], input[type="email"], input[type="url"], input[type="date"],
+    select, textarea {
+      padding: 9px 12px;
+      background: var(--ink-2); border: 1px solid var(--border-2);
+      border-radius: var(--radius-sm); color: var(--text);
+      font-family: 'DM Sans', sans-serif; font-size: .86rem;
+      transition: var(--transition); width: 100%;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: rgba(100,255,218,.4);
+      box-shadow: 0 0 0 3px rgba(100,255,218,.07);
+    }
+    input::placeholder, textarea::placeholder { color: var(--text-dim); }
+    textarea { resize: vertical; min-height: 82px; line-height: 1.55; }
+    select { cursor: pointer; -webkit-appearance: none; appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%237878a0' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 10px center; background-size: 14px;
+      padding-right: 32px; }
+    select option { background: #1a1a38; }
+
+    /* ── Expandable notes ────────────────────────────── */
+    .notes-expand {
+      max-height: 56px; overflow: hidden; transition: max-height .3s;
+      position: relative;
+    }
+    .notes-expand.open { max-height: 600px; }
+    .notes-expand:not(.open)::after {
+      content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 24px;
+      background: linear-gradient(transparent, var(--surface-2));
+    }
+    .notes-toggle {
+      font-size: .72rem; color: var(--accent); cursor: pointer;
+      background: none; border: none; padding: 2px 0 0; font-family: 'DM Sans', sans-serif;
+      display: inline-flex; align-items: center; gap: 3px; margin-top: 3px;
+    }
+    .notes-toggle:hover { opacity: .8; }
+
+    /* ── Detail modal ────────────────────────────────── */
+    .detail-sections { display: flex; flex-direction: column; gap: 18px; }
+    .detail-section h4 {
+      font-size: .7rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
+      color: var(--text-muted); margin-bottom: 10px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .detail-section h4::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    .detail-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .detail-field-label { font-size: .72rem; color: var(--text-muted); margin-bottom: 3px; }
+    .detail-field-value { font-size: .86rem; color: var(--text); }
+    .detail-field.full { grid-column: 1/-1; }
+
+    .detail-text {
+      font-size: .86rem; color: var(--text-muted); line-height: 1.7;
+      white-space: pre-wrap; background: var(--ink-2);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+
+    /* ── Delete confirm ──────────────────────────────── */
+    .confirm-modal { max-width: 420px; }
+    .confirm-body  { padding: 28px 24px 16px; text-align: center; }
+    .confirm-icon  { width: 52px; height: 52px; margin: 0 auto 14px; background: var(--rose-dim); border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+    .confirm-icon svg { width: 24px; height: 24px; color: var(--rose); }
+    .confirm-body p { font-size: .88rem; color: var(--text-muted); margin-top: 8px; }
+    .confirm-site { color: var(--text); font-weight: 500; }
+
+    /* ── Toast ───────────────────────────────────────── */
+    #toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+    .toast {
+      display: flex; align-items: center; gap: 9px;
+      padding: 12px 16px; border-radius: 10px;
+      font-size: .85rem; font-weight: 500; min-width: 220px;
+      animation: slideToast .28s both; backdrop-filter: blur(10px);
+      border: 1px solid transparent;
+    }
+    @keyframes slideToast { from { opacity:0; transform: translateX(20px); } }
+    .toast.success { background: rgba(100,255,218,.13); color: var(--accent); border-color: rgba(100,255,218,.25); }
+    .toast.error   { background: rgba(255,107,138,.13); color: var(--rose);   border-color: rgba(255,107,138,.25); }
+    .toast.info    { background: rgba(179,136,255,.13); color: var(--violet); border-color: rgba(179,136,255,.25); }
+
+    /* ── FAB ─────────────────────────────────────────── */
+    .fab {
+      display: none; position: fixed; bottom: 22px; right: 22px; z-index: 150;
+      width: 56px; height: 56px; border-radius: 50%;
+      background: var(--accent); border: none; cursor: pointer;
+      box-shadow: 0 4px 24px var(--accent-glow);
+      align-items: center; justify-content: center;
+      transition: var(--transition); -webkit-tap-highlight-color: transparent;
+    }
+    .fab:hover { transform: scale(1.08); }
+    .fab svg { width: 24px; height: 24px; color: var(--ink); }
+
+    /* ── Responsive ──────────────────────────────────── */
+    @media (max-width: 900px) {
+      .topbar { padding: 12px 16px; }
+      .hero   { padding: 22px 16px 14px; grid-template-columns: 1fr; }
+      .hero-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .stats-row     { padding: 0 16px 14px; gap: 8px; }
+      .stat-card     { min-width: 80px; padding: 11px 13px; }
+      .stat-value    { font-size: 1.5rem; }
+      .toolbar       { padding: 0 16px 10px; }
+      .filters-panel { padding: 0 16px; }
+      .filters-panel.open { padding-bottom: 12px; }
+      .active-filters { padding: 0 16px 8px; }
+      .table-wrap    { display: none; }
+      .card-list     { display: flex; }
+      .fab           { display: flex; }
+      #toast-container { bottom: 80px; right: 12px; }
+      .modal-backdrop { padding: 0; align-items: flex-end; }
+      .modal { border-radius: 18px 18px 0 0; max-height: 92vh; }
+      .modal-header { border-radius: 18px 18px 0 0; }
+      .modal-footer { flex-direction: column-reverse; }
+      .modal-footer .btn { width: 100%; justify-content: center; }
+      .form-grid { grid-template-columns: 1fr; }
+      .form-grid.thirds { grid-template-columns: 1fr 1fr; }
+      .detail-meta { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 480px) {
+      .logo-text { display: none; }
+      .conn-pill span { display: none; }
+      .hero-title { font-size: 1.5rem; }
+      .stats-row { gap: 6px; }
+      .stat-value { font-size: 1.35rem; }
+      .form-grid.thirds { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="logo">
+      <div class="logo-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="var(--accent)" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+        </svg>
+      </div>
+      <span class="logo-text">Article<span>Tracker</span></span>
+    </div>
+    <div class="topbar-actions">
+      <div class="conn-pill connecting" id="connPill">
+        <div class="conn-dot"></div>
+        <span id="connLabel">Connecting…</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="exportData()" title="Export JSON">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        Export
+      </button>
+      <button class="btn btn-primary btn-sm" onclick="openAddModal()">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        Add Article
+      </button>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div>
+      <div class="hero-label">Content Pipeline</div>
+      <h1 class="hero-title">Article <em>Submission</em> Tracker</h1>
+      <p class="hero-sub">Manage drafts, QA, payments &amp; publishing in one place.</p>
+    </div>
+  </section>
+
+  <!-- Stats -->
+  <div class="stats-row" id="statsRow">
+    <div class="stat-card clr-accent">  <div class="stat-value" id="statTotal">—</div><div class="stat-label">Total</div></div>
+    <div class="stat-card clr-sky">     <div class="stat-value" id="statInProgress">—</div><div class="stat-label">In Progress</div></div>
+    <div class="stat-card clr-gold">    <div class="stat-value" id="statNeedsRevision">—</div><div class="stat-label">Needs Revision</div></div>
+    <div class="stat-card clr-violet">  <div class="stat-value" id="statPendingQA">—</div><div class="stat-label">Pending QA</div></div>
+    <div class="stat-card clr-accent">  <div class="stat-value" id="statApproved">—</div><div class="stat-label">QA Approved</div></div>
+    <div class="stat-card clr-orange">  <div class="stat-value" id="statPaid">—</div><div class="stat-label">Paid</div></div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="search-wrap">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35"/></svg>
+      <input id="searchInput" type="search" placeholder="Search articles, clients, topics…" oninput="render()" />
+    </div>
+    <select class="filter-select" id="filterStatus" onchange="render()">
+      <option value="">All Status</option>
+      <option>Open</option><option>Pending</option><option>Submitted</option>
+      <option>Accepted</option><option>Rejected</option><option>Closed</option>
+    </select>
+    <button class="filter-toggle-btn" id="filterToggle" onclick="toggleFilters()">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+      Filters <span id="filterCount"></span>
+    </button>
+  </div>
+
+  <!-- Filters Panel -->
+  <div class="filters-panel" id="filtersPanel">
+    <div class="filters-inner">
+      <div class="filter-group">
+        <span class="filter-group-label">Draft</span>
+        <button class="filter-chip rose" data-filter="draft" data-value="Needs Revision" onclick="toggleChip(this)">Needs Revision</button>
+        <button class="filter-chip" data-filter="draft" data-value="In Progress" onclick="toggleChip(this)">In Progress</button>
+        <button class="filter-chip gold" data-filter="draft" data-value="Ready for Review" onclick="toggleChip(this)">Ready for Review</button>
+        <button class="filter-chip" data-filter="draft" data-value="Not Started" onclick="toggleChip(this)">Not Started</button>
+      </div>
+      <div class="filter-divider"></div>
+      <div class="filter-group">
+        <span class="filter-group-label">QA</span>
+        <button class="filter-chip violet" data-filter="qa" data-value="Pending QA" onclick="toggleChip(this)">Pending QA</button>
+        <button class="filter-chip violet" data-filter="qa" data-value="In QA" onclick="toggleChip(this)">In QA</button>
+        <button class="filter-chip" data-filter="qa" data-value="Approved" onclick="toggleChip(this)">Approved</button>
+        <button class="filter-chip rose" data-filter="qa" data-value="Rejected" onclick="toggleChip(this)">Rejected</button>
+      </div>
+      <div class="filter-divider"></div>
+      <div class="filter-group">
+        <span class="filter-group-label">Priority</span>
+        <button class="filter-chip rose" data-filter="priority" data-value="High" onclick="toggleChip(this)">High</button>
+        <button class="filter-chip gold" data-filter="priority" data-value="Medium" onclick="toggleChip(this)">Medium</button>
+        <button class="filter-chip" data-filter="priority" data-value="Low" onclick="toggleChip(this)">Low</button>
+      </div>
+      <div class="filter-divider"></div>
+      <div class="filter-group">
+        <span class="filter-group-label">Type</span>
+        <button class="filter-chip" data-filter="type" data-value="Blog" onclick="toggleChip(this)">Blog</button>
+        <button class="filter-chip" data-filter="type" data-value="SEO" onclick="toggleChip(this)">SEO</button>
+        <button class="filter-chip" data-filter="type" data-value="Copy" onclick="toggleChip(this)">Copy</button>
+        <button class="filter-chip" data-filter="type" data-value="Script" onclick="toggleChip(this)">Script</button>
+      </div>
+      <div class="filter-divider"></div>
+      <div class="filter-group">
+        <span class="filter-group-label">Payment</span>
+        <button class="filter-chip gold" data-filter="payment" data-value="Pending" onclick="toggleChip(this)">Pending</button>
+        <button class="filter-chip" data-filter="payment" data-value="Invoiced" onclick="toggleChip(this)">Invoiced</button>
+        <button class="filter-chip" data-filter="payment" data-value="Paid" onclick="toggleChip(this)">Paid</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Filters -->
+  <div class="active-filters" id="activeFilters"></div>
+
+  <!-- Desktop Table -->
+  <div class="table-wrap">
+    <table class="sub-table">
+      <thead>
+        <tr>
+          <th class="sortable" onclick="sortBy('website_name')">Website / Client</th>
+          <th>Type &amp; Priority</th>
+          <th class="sortable" onclick="sortBy('draft_status')">Draft</th>
+          <th class="sortable" onclick="sortBy('qa_status')">QA</th>
+          <th>Payment</th>
+          <th class="sortable" onclick="sortBy('deadline')">Deadline</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+        <tr class="loading-row"><td colspan="7"><span class="spinner"></span> Loading submissions…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Mobile Cards -->
+  <div class="card-list" id="cardList"></div>
+
+</div>
+
+<!-- FAB -->
+<button class="fab" onclick="openAddModal()" aria-label="Add article">
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+</button>
+
+<!-- ══ ADD / EDIT MODAL ══════════════════════════════════════════ -->
+<div class="modal-backdrop" id="formBackdrop" onclick="backdropClose(event,'formBackdrop')">
+  <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="formTitle">
+    <div class="modal-header">
+      <h2 id="formTitle">Add New Article</h2>
+      <button class="modal-close" onclick="closeModal('formBackdrop')" aria-label="Close">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editId" />
+
+      <!-- Basic Info -->
+      <div class="form-section">
+        <div class="form-section-label">Basic Info</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="fWebsiteName">Website Name <span class="req">*</span></label>
+            <input id="fWebsiteName" type="text" required placeholder="e.g. A Fine Parent" />
+          </div>
+          <div class="form-group">
+            <label for="fClientName">Client Name</label>
+            <input id="fClientName" type="text" placeholder="e.g. Acme Corp" />
+          </div>
+          <div class="form-group">
+            <label for="fEmail">Contact Email <span class="req">*</span></label>
+            <input id="fEmail" type="email" required placeholder="editor@example.com" />
+          </div>
+          <div class="form-group">
+            <label for="fWebsiteLink">Submission URL <span class="req">*</span></label>
+            <input id="fWebsiteLink" type="url" required placeholder="https://example.com/write-for-us" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Content -->
+      <div class="form-section">
+        <div class="form-section-label">Content</div>
+        <div class="form-grid thirds">
+          <div class="form-group">
+            <label for="fContentType">Content Type</label>
+            <select id="fContentType">
+              <option value="">— Select —</option>
+              <option>Blog</option><option>SEO</option><option>Copy</option><option>Script</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fPriority">Priority</label>
+            <select id="fPriority">
+              <option value="Low">Low</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="High">High</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fWordCount">Word Count</label>
+            <input id="fWordCount" type="text" placeholder="e.g. 1,500–3,000" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Draft Stage -->
+      <div class="form-section">
+        <div class="form-section-label">Draft Stage</div>
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="fDraftLink">Draft Link (Google Docs / CMS)</label>
+            <input id="fDraftLink" type="url" placeholder="https://docs.google.com/..." />
+          </div>
+          <div class="form-group">
+            <label for="fDraftStatus">Draft Status</label>
+            <select id="fDraftStatus">
+              <option>Not Started</option>
+              <option>In Progress</option>
+              <option>Ready for Review</option>
+              <option>Needs Revision</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fDeadline">Deadline</label>
+            <input id="fDeadline" type="text" placeholder="e.g. May 10, 2025" />
+          </div>
+        </div>
+      </div>
+
+      <!-- QA / Editing -->
+      <div class="form-section">
+        <div class="form-section-label">QA / Editing</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="fQaStatus">QA Status</label>
+            <select id="fQaStatus">
+              <option>Pending QA</option>
+              <option>In QA</option>
+              <option>Approved</option>
+              <option>Rejected</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fStatus">Publication Status</label>
+            <select id="fStatus">
+              <option value="Open">Open</option>
+              <option value="Pending">Pending</option>
+              <option value="Submitted">Submitted</option>
+              <option value="Accepted">Accepted</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Closed">Closed</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label for="fQaNotes">QA / Editor Notes</label>
+            <textarea id="fQaNotes" placeholder="Feedback, corrections, tone issues, SEO fixes…"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ownership -->
+      <div class="form-section">
+        <div class="form-section-label">Ownership</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="fWriter">Writer</label>
+            <input id="fWriter" type="text" placeholder="e.g. Jane Doe" />
+          </div>
+          <div class="form-group">
+            <label for="fEditor">Editor / QA Person</label>
+            <input id="fEditor" type="text" placeholder="e.g. John Smith" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Publishing -->
+      <div class="form-section">
+        <div class="form-section-label">Publishing</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="fSubmissionDate">Submission Date</label>
+            <input id="fSubmissionDate" type="text" placeholder="e.g. 2025-05-01" />
+          </div>
+          <div class="form-group">
+            <label for="fPubStatus">Publication Status</label>
+            <select id="fPubStatus">
+              <option value="">— Not Set —</option>
+              <option>Submitted</option>
+              <option>Accepted</option>
+              <option>Published</option>
+              <option>Declined</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label for="fPublishedLink">Published Link</label>
+            <input id="fPublishedLink" type="url" placeholder="https://example.com/article-title" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Payment -->
+      <div class="form-section">
+        <div class="form-section-label">Payment</div>
+        <div class="form-grid thirds">
+          <div class="form-group">
+            <label for="fRate">Rate</label>
+            <input id="fRate" type="text" placeholder="e.g. $0.10/word or $75 flat" />
+          </div>
+          <div class="form-group">
+            <label for="fTotalPayment">Total Payment</label>
+            <input id="fTotalPayment" type="text" placeholder="e.g. $150" />
+          </div>
+          <div class="form-group">
+            <label for="fPaymentStatus">Payment Status</label>
+            <select id="fPaymentStatus">
+              <option>Pending</option>
+              <option>Invoiced</option>
+              <option>Paid</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Details -->
+      <div class="form-section">
+        <div class="form-section-label">Details</div>
+        <div class="form-grid single">
+          <div class="form-group">
+            <label for="fRequirements">Requirements &amp; Guidelines</label>
+            <textarea id="fRequirements" placeholder="• Original content only&#10;• Include personal anecdote"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="fTopics">Topics / Categories</label>
+            <textarea id="fTopics" placeholder="Positive Parenting, Child Psychology…" style="min-height:62px"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="fTips">Tips &amp; Notes</label>
+            <textarea id="fTips" placeholder="• Read previous articles first" style="min-height:62px"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="fTemplate">Article Template</label>
+            <textarea id="fTemplate" placeholder="Anecdote → Lessons → References → Action plan" style="min-height:62px"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('formBackdrop')">Cancel</button>
+        <button type="button" class="btn btn-primary" id="saveBtn" onclick="saveSubmission()">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+          <span id="saveBtnLabel">Save Article</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ DETAIL MODAL ══════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="detailBackdrop" onclick="backdropClose(event,'detailBackdrop')">
+  <div class="modal modal-lg" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <h2 id="detailTitle">Details</h2>
+      <button class="modal-close" onclick="closeModal('detailBackdrop')" aria-label="Close">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="detail-sections" id="detailBody"></div>
+      <div class="modal-footer" style="margin-top:20px">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('detailBackdrop')">Close</button>
+        <button type="button" class="btn btn-primary" id="detailEditBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          Edit
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ DELETE CONFIRM ════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="deleteBackdrop" onclick="backdropClose(event,'deleteBackdrop')">
+  <div class="modal confirm-modal" role="dialog" aria-modal="true">
+    <div class="confirm-body">
+      <div class="confirm-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+      </div>
+      <h3 style="font-family:'DM Serif Display',serif;font-size:1.3rem">Delete article?</h3>
+      <p>This will permanently remove <span class="confirm-site" id="deleteSiteName"></span>. This cannot be undone.</p>
+    </div>
+    <div class="modal-footer" style="padding:0 24px 24px">
+      <button type="button" class="btn btn-ghost" onclick="closeModal('deleteBackdrop')">Cancel</button>
+      <button type="button" class="btn btn-danger" id="confirmDeleteBtn">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6"/></svg>
+        <span>Yes, delete</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container" aria-live="polite"></div>
+
+<script>
+/* ─── CONFIG ─────────────────────────────────────────── */
+const ENV = (typeof window.__ENV__ !== 'undefined') ? window.__ENV__ : {};
+const SUPABASE_URL      = ENV.SUPABASE_URL      || '';
+const SUPABASE_ANON_KEY = ENV.SUPABASE_ANON_KEY || '';
+const TABLE = 'article_submissions';
+
+let sbClient    = null;
+let useSupabase = false;
+
+/* ─── STATE ──────────────────────────────────────────── */
+let submissions  = [];
+let sortCol      = 'created_at';
+let sortDir      = 'desc';
+let activeChips  = {};   // { draft: 'Needs Revision', qa: 'In QA', … }
+let filtersOpen  = false;
+
+/* ─── SUPABASE ───────────────────────────────────────── */
+async function initSupabase() {
+  const pill  = document.getElementById('connPill');
+  const label = document.getElementById('connLabel');
+
+  const configured = SUPABASE_URL && SUPABASE_ANON_KEY &&
+    SUPABASE_URL !== 'YOUR_SUPABASE_URL' && SUPABASE_URL !== '';
+
+  if (!configured) {
+    pill.className = 'conn-pill disconnected';
+    if (label) label.textContent = 'Local Storage';
+    loadFromLocal(); return;
+  }
+
+  try {
+    sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    useSupabase = true;
+    pill.className = 'conn-pill connected';
+    if (label) label.textContent = 'Supabase';
+    await fetchSubmissions();
+  } catch (err) {
+    pill.className = 'conn-pill disconnected';
+    if (label) label.textContent = 'Offline';
+    toast('Could not connect to Supabase: ' + err.message, 'error');
+    loadFromLocal();
+  }
+}
+
+async function fetchSubmissions() {
+  setLoading(true);
+  const { data, error } = await sbClient
+    .from(TABLE).select('*').order('created_at', { ascending: false });
+  if (error) { toast('Failed to load: ' + error.message, 'error'); return; }
+  submissions = data || [];
+  saveToLocal(); render(); updateStats();
+}
+
+async function upsertSubmission(sub, id) {
+  const row = toRow(sub);
+  if (id) {
+    const { error } = await sbClient.from(TABLE).update(row).eq('id', id);
+    if (error) throw error;
+  } else {
+    const { error } = await sbClient.from(TABLE).insert([row]);
+    if (error) throw error;
+  }
+  await fetchSubmissions();
+}
+
+async function removeSubmission(id) {
+  const { error } = await sbClient.from(TABLE).delete().eq('id', id);
+  if (error) throw error;
+  await fetchSubmissions();
+}
+
+/* ─── LOCAL STORAGE ──────────────────────────────────── */
+const LS_KEY = 'articleSubmissions_v3';
+
+function saveToLocal() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(submissions)); } catch(_) {}
+}
+
+function loadFromLocal() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    submissions = raw ? JSON.parse(raw) : getSampleData();
+    if (!raw) saveToLocal();
+  } catch(_) { submissions = getSampleData(); }
+  render(); updateStats();
+}
+
+function localUpsert(sub, id) {
+  if (id) {
+    const i = submissions.findIndex(s => s.id === id);
+    if (i !== -1) submissions[i] = { ...submissions[i], ...toRow(sub), id, updated_at: new Date().toISOString() };
+  } else {
+    submissions.unshift({ ...toRow(sub), id: crypto.randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+  }
+  saveToLocal(); render(); updateStats();
+}
+
+function localDelete(id) {
+  submissions = submissions.filter(s => s.id !== id);
+  saveToLocal(); render(); updateStats();
+}
+
+/* ─── DATA MAPPING ───────────────────────────────────── */
+function toRow(f) {
+  return {
+    website_name:       f.websiteName,
+    client_name:        f.clientName        || null,
+    email:              f.email,
+    website_link:       f.websiteLink,
+    content_type:       f.contentType       || null,
+    priority:           f.priority          || 'Medium',
+    word_count:         f.wordCount         || null,
+    status:             f.status            || 'Open',
+    deadline:           f.deadline          || null,
+    draft_link:         f.draftLink         || null,
+    draft_status:       f.draftStatus       || 'Not Started',
+    qa_status:          f.qaStatus          || 'Pending QA',
+    qa_notes:           f.qaNotes           || null,
+    writer:             f.writer            || null,
+    editor:             f.editor            || null,
+    submission_date:    f.submissionDate    || null,
+    published_link:     f.publishedLink     || null,
+    publication_status: f.pubStatus         || null,
+    rate:               f.rate              || null,
+    total_payment:      f.totalPayment      || null,
+    payment_status:     f.paymentStatus     || 'Pending',
+    requirements:       f.requirements      || null,
+    topics:             f.topics            || null,
+    tips:               f.tips              || null,
+    template:           f.template          || null,
+  };
+}
+
+/* ─── LOADING ────────────────────────────────────────── */
+function setLoading(on) {
+  if (!on) return;
+  document.getElementById('tableBody').innerHTML =
+    `<tr class="loading-row"><td colspan="7"><span class="spinner"></span> Loading…</td></tr>`;
+  document.getElementById('cardList').innerHTML =
+    `<div class="card-empty"><span class="spinner" style="margin:0"></span></div>`;
+}
+
+/* ─── FILTERS ────────────────────────────────────────── */
+function toggleFilters() {
+  filtersOpen = !filtersOpen;
+  document.getElementById('filtersPanel').classList.toggle('open', filtersOpen);
+  document.getElementById('filterToggle').classList.toggle('active', filtersOpen);
+}
+
+function toggleChip(btn) {
+  const group = btn.dataset.filter;
+  const val   = btn.dataset.value;
+  if (activeChips[group] === val) {
+    delete activeChips[group];
+    btn.classList.remove('active');
+  } else {
+    // deactivate sibling
+    document.querySelectorAll(`.filter-chip[data-filter="${group}"]`).forEach(c => c.classList.remove('active'));
+    activeChips[group] = val;
+    btn.classList.add('active');
+  }
+  updateFilterBadges();
+  updateFilterCount();
+  render();
+}
+
+function updateFilterBadges() {
+  const cont = document.getElementById('activeFilters');
+  cont.innerHTML = Object.entries(activeChips).map(([g, v]) =>
+    `<span class="af-badge">${g}: ${v} <span class="af-remove" onclick="removeChip('${g}')">×</span></span>`
+  ).join('');
+}
+
+function removeChip(group) {
+  delete activeChips[group];
+  document.querySelectorAll(`.filter-chip[data-filter="${group}"]`).forEach(c => c.classList.remove('active'));
+  updateFilterBadges();
+  updateFilterCount();
+  render();
+}
+
+function updateFilterCount() {
+  const n = Object.keys(activeChips).length;
+  const el = document.getElementById('filterCount');
+  el.textContent = n ? `(${n})` : '';
+  if (n) el.style.color = 'var(--accent)';
+}
+
+function applyFilters() {
+  const q  = (document.getElementById('searchInput').value || '').toLowerCase();
+  const st = document.getElementById('filterStatus').value;
+
+  return submissions.filter(s => {
+    const matchQ = !q ||
+      (s.website_name   || '').toLowerCase().includes(q) ||
+      (s.client_name    || '').toLowerCase().includes(q) ||
+      (s.email          || '').toLowerCase().includes(q) ||
+      (s.topics         || '').toLowerCase().includes(q) ||
+      (s.writer         || '').toLowerCase().includes(q) ||
+      (s.editor         || '').toLowerCase().includes(q) ||
+      (s.total_payment  || '').toLowerCase().includes(q);
+
+    const matchSt      = !st                          || s.status        === st;
+    const matchDraft   = !activeChips.draft           || s.draft_status  === activeChips.draft;
+    const matchQa      = !activeChips.qa              || s.qa_status     === activeChips.qa;
+    const matchPri     = !activeChips.priority        || s.priority      === activeChips.priority;
+    const matchType    = !activeChips.type            || s.content_type  === activeChips.type;
+    const matchPay     = !activeChips.payment         || s.payment_status=== activeChips.payment;
+
+    return matchQ && matchSt && matchDraft && matchQa && matchPri && matchType && matchPay;
+  });
+}
+
+/* ─── SORT ───────────────────────────────────────────── */
+function sortBy(col) {
+  if (sortCol === col) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  else { sortCol = col; sortDir = 'asc'; }
+  document.querySelectorAll('th').forEach(th => th.classList.remove('sort-asc','sort-desc'));
+  document.querySelectorAll('th.sortable').forEach(th => {
+    if (th.getAttribute('onclick') && th.getAttribute('onclick').includes(`'${col}'`))
+      th.classList.add(`sort-${sortDir}`);
+  });
+  render();
+}
+
+/* ─── RENDER ─────────────────────────────────────────── */
+function render() {
+  const filtered = applyFilters();
+  const sorted = [...filtered].sort((a, b) => {
+    const va = (a[sortCol] || '').toString().toLowerCase();
+    const vb = (b[sortCol] || '').toString().toLowerCase();
+    return sortDir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+  });
+  renderTable(sorted);
+  renderCards(sorted);
+}
+
+function draftBadge(s) {
+  const key = (s.draft_status || 'Not Started').replace(/ /g, '-');
+  return `<span class="badge badge-draft-${key}">${esc(s.draft_status || 'Not Started')}</span>`;
+}
+
+function qaBadge(s) {
+  const key = (s.qa_status || 'Pending QA').replace(/ /g, '-');
+  return `<span class="badge badge-qa-${key}">${esc(s.qa_status || 'Pending QA')}</span>`;
+}
+
+function payBadge(s) {
+  const key = s.payment_status || 'Pending';
+  return `<span class="badge badge-pay-${key}">${esc(key)}</span>`;
+}
+
+function priBadge(s) {
+  const p = s.priority || 'Medium';
+  return `<span class="badge badge-pri-${p}">${p}</span>`;
+}
+
+function typeBadge(s) {
+  if (!s.content_type) return '';
+  return `<span class="badge badge-type-${s.content_type}">${esc(s.content_type)}</span>`;
+}
+
+function renderTable(sorted) {
+  const tbody = document.getElementById('tableBody');
+  if (sorted.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">
+      <div class="empty-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg></div>
+      <h3>No articles found</h3>
+      <p>${submissions.length === 0 ? 'Click "Add Article" to start tracking.' : 'Try adjusting your search or filters.'}</p>
+      ${submissions.length === 0 ? `<button class="btn btn-primary" onclick="openAddModal()" style="margin-top:8px"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" style="width:15px;height:15px"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>Add Article</button>` : ''}
+    </div></td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = sorted.map((s, i) => `
+    <tr style="animation-delay:${i*25}ms">
+      <td>
+        <div class="site-name">${esc(s.website_name)}</div>
+        ${s.client_name ? `<div class="site-client">${esc(s.client_name)}</div>` : ''}
+        <div class="site-link"><a href="${esc(s.website_link)}" target="_blank" rel="noopener">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width:10px;height:10px"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+          View site</a></div>
+      </td>
+      <td>
+        <div class="badge-group">
+          ${typeBadge(s)}
+          ${priBadge(s)}
+        </div>
+      </td>
+      <td>
+        ${draftBadge(s)}
+        ${s.draft_link ? `<div style="margin-top:4px"><a href="${esc(s.draft_link)}" target="_blank" rel="noopener" style="font-size:.72rem;color:var(--accent);text-decoration:none;display:inline-flex;align-items:center;gap:2px;"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width:10px;height:10px"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>Draft</a></div>` : ''}
+      </td>
+      <td>${qaBadge(s)}</td>
+      <td>
+        <div>${payBadge(s)}</div>
+        ${s.total_payment ? `<div style="font-size:.78rem;color:var(--text-muted);margin-top:3px">${esc(s.total_payment)}</div>` : ''}
+      </td>
+      <td style="color:var(--text-muted);font-size:.82rem">${esc(s.deadline || '—')}</td>
+      <td>
+        <div class="row-actions">
+          <button class="icon-btn view"   title="View"   onclick="viewDetail('${s.id}')">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+          </button>
+          <button class="icon-btn edit"   title="Edit"   onclick="openEditModal('${s.id}')">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          </button>
+          <button class="icon-btn delete" title="Delete" onclick="confirmDelete('${s.id}')">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+function renderCards(sorted) {
+  const list = document.getElementById('cardList');
+  if (sorted.length === 0) {
+    list.innerHTML = `<div class="card-empty">
+      <div class="empty-icon" style="margin:0 auto 12px"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg></div>
+      <h3 style="font-family:'DM Serif Display',serif;font-size:1.1rem;margin-bottom:6px">${submissions.length === 0 ? 'No entries yet' : 'No results'}</h3>
+      <p style="font-size:.82rem;color:var(--text-muted)">${submissions.length === 0 ? 'Tap + to add your first article.' : 'Try a different filter.'}</p>
+    </div>`;
+    return;
+  }
+
+  list.innerHTML = sorted.map((s, i) => `
+    <div class="sub-card" style="animation-delay:${i*30}ms">
+      <div class="sub-card-body" onclick="viewDetail('${s.id}')">
+        <div class="sub-card-top">
+          <div>
+            <div class="sub-card-name">${esc(s.website_name)}</div>
+            ${s.client_name ? `<div class="sub-card-client">${esc(s.client_name)}</div>` : ''}
+          </div>
+          ${priBadge(s)}
+        </div>
+        <div class="sub-card-badges">
+          ${typeBadge(s)}
+          ${draftBadge(s)}
+          ${qaBadge(s)}
+          ${payBadge(s)}
+        </div>
+        <div class="sub-card-footer">
+          <a class="card-ext-link" href="${esc(s.website_link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            View site
+          </a>
+          ${s.deadline ? `<span class="card-deadline">${esc(s.deadline)}</span>` : ''}
+          ${s.total_payment ? `<span style="font-size:.75rem;color:var(--text-muted)">${esc(s.total_payment)}</span>` : ''}
+        </div>
+      </div>
+      <div class="sub-card-actions">
+        <button class="card-act ca-view" onclick="viewDetail('${s.id}')">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg> View
+        </button>
+        <button class="card-act ca-edit" onclick="openEditModal('${s.id}')">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg> Edit
+        </button>
+        <button class="card-act ca-del" onclick="confirmDelete('${s.id}')">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6"/></svg> Delete
+        </button>
+      </div>
+    </div>`).join('');
+}
+
+/* ─── STATS ──────────────────────────────────────────── */
+function updateStats() {
+  document.getElementById('statTotal').textContent        = submissions.length;
+  document.getElementById('statInProgress').textContent   = submissions.filter(s => s.draft_status === 'In Progress').length;
+  document.getElementById('statNeedsRevision').textContent= submissions.filter(s => s.draft_status === 'Needs Revision').length;
+  document.getElementById('statPendingQA').textContent    = submissions.filter(s => s.qa_status === 'Pending QA' || s.qa_status === 'In QA').length;
+  document.getElementById('statApproved').textContent     = submissions.filter(s => s.qa_status === 'Approved').length;
+  document.getElementById('statPaid').textContent         = submissions.filter(s => s.payment_status === 'Paid').length;
+}
+
+/* ─── MODALS ─────────────────────────────────────────── */
+function openModal(id)  { document.getElementById(id).classList.add('open'); document.body.style.overflow = 'hidden'; }
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+  if (!document.querySelector('.modal-backdrop.open')) document.body.style.overflow = '';
+}
+function backdropClose(e, id) { if (e.target === document.getElementById(id)) closeModal(id); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') ['formBackdrop','detailBackdrop','deleteBackdrop'].forEach(id => closeModal(id));
+});
+
+/* ─── FORM ───────────────────────────────────────────── */
+const FORM_FIELDS = [
+  'fWebsiteName','fClientName','fEmail','fWebsiteLink','fWordCount',
+  'fDraftLink','fDeadline','fWriter','fEditor','fSubmissionDate',
+  'fPublishedLink','fRate','fTotalPayment','fQaNotes',
+  'fRequirements','fTopics','fTips','fTemplate'
+];
+
+function clearForm() {
+  FORM_FIELDS.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  document.getElementById('fStatus').value        = 'Open';
+  document.getElementById('fContentType').value   = '';
+  document.getElementById('fPriority').value      = 'Medium';
+  document.getElementById('fDraftStatus').value   = 'Not Started';
+  document.getElementById('fQaStatus').value      = 'Pending QA';
+  document.getElementById('fPubStatus').value     = '';
+  document.getElementById('fPaymentStatus').value = 'Pending';
+  document.getElementById('editId').value         = '';
+}
+
+function openAddModal() {
+  clearForm();
+  document.getElementById('formTitle').textContent = 'Add New Article';
+  openModal('formBackdrop');
+  setTimeout(() => document.getElementById('fWebsiteName').focus(), 200);
+}
+
+function openEditModal(id) {
+  const s = submissions.find(x => x.id === id); if (!s) return;
+  document.getElementById('formTitle').textContent       = 'Edit Article';
+  document.getElementById('editId').value                = id;
+  document.getElementById('fWebsiteName').value          = s.website_name     || '';
+  document.getElementById('fClientName').value           = s.client_name      || '';
+  document.getElementById('fEmail').value                = s.email            || '';
+  document.getElementById('fWebsiteLink').value          = s.website_link     || '';
+  document.getElementById('fContentType').value          = s.content_type     || '';
+  document.getElementById('fPriority').value             = s.priority         || 'Medium';
+  document.getElementById('fWordCount').value            = s.word_count       || '';
+  document.getElementById('fStatus').value               = s.status           || 'Open';
+  document.getElementById('fDeadline').value             = s.deadline         || '';
+  document.getElementById('fDraftLink').value            = s.draft_link       || '';
+  document.getElementById('fDraftStatus').value          = s.draft_status     || 'Not Started';
+  document.getElementById('fQaStatus').value             = s.qa_status        || 'Pending QA';
+  document.getElementById('fQaNotes').value              = s.qa_notes         || '';
+  document.getElementById('fWriter').value               = s.writer           || '';
+  document.getElementById('fEditor').value               = s.editor           || '';
+  document.getElementById('fSubmissionDate').value       = s.submission_date  || '';
+  document.getElementById('fPublishedLink').value        = s.published_link   || '';
+  document.getElementById('fPubStatus').value            = s.publication_status || '';
+  document.getElementById('fRate').value                 = s.rate             || '';
+  document.getElementById('fTotalPayment').value         = s.total_payment    || '';
+  document.getElementById('fPaymentStatus').value        = s.payment_status   || 'Pending';
+  document.getElementById('fRequirements').value         = s.requirements     || '';
+  document.getElementById('fTopics').value               = s.topics           || '';
+  document.getElementById('fTips').value                 = s.tips             || '';
+  document.getElementById('fTemplate').value             = s.template         || '';
+  openModal('formBackdrop');
+  closeModal('detailBackdrop');
+}
+
+async function saveSubmission() {
+  const name  = document.getElementById('fWebsiteName').value.trim();
+  const email = document.getElementById('fEmail').value.trim();
+  const link  = document.getElementById('fWebsiteLink').value.trim();
+
+  if (!name)  { toast('Website Name is required.', 'error');   document.getElementById('fWebsiteName').focus(); return; }
+  if (!email) { toast('Contact Email is required.', 'error');  document.getElementById('fEmail').focus();       return; }
+  if (!link)  { toast('Submission URL is required.', 'error'); document.getElementById('fWebsiteLink').focus();return; }
+
+  const editId = document.getElementById('editId').value;
+  const sub = {
+    websiteName:    name, email, websiteLink: link,
+    clientName:     document.getElementById('fClientName').value.trim(),
+    contentType:    document.getElementById('fContentType').value,
+    priority:       document.getElementById('fPriority').value,
+    wordCount:      document.getElementById('fWordCount').value.trim(),
+    status:         document.getElementById('fStatus').value,
+    deadline:       document.getElementById('fDeadline').value.trim(),
+    draftLink:      document.getElementById('fDraftLink').value.trim(),
+    draftStatus:    document.getElementById('fDraftStatus').value,
+    qaStatus:       document.getElementById('fQaStatus').value,
+    qaNotes:        document.getElementById('fQaNotes').value.trim(),
+    writer:         document.getElementById('fWriter').value.trim(),
+    editor:         document.getElementById('fEditor').value.trim(),
+    submissionDate: document.getElementById('fSubmissionDate').value.trim(),
+    publishedLink:  document.getElementById('fPublishedLink').value.trim(),
+    pubStatus:      document.getElementById('fPubStatus').value,
+    rate:           document.getElementById('fRate').value.trim(),
+    totalPayment:   document.getElementById('fTotalPayment').value.trim(),
+    paymentStatus:  document.getElementById('fPaymentStatus').value,
+    requirements:   document.getElementById('fRequirements').value.trim(),
+    topics:         document.getElementById('fTopics').value.trim(),
+    tips:           document.getElementById('fTips').value.trim(),
+    template:       document.getElementById('fTemplate').value.trim(),
+  };
+
+  const btn = document.getElementById('saveBtn');
+  const lbl = document.getElementById('saveBtnLabel');
+  btn.disabled = true; lbl.textContent = 'Saving…';
+
+  try {
+    if (useSupabase) await upsertSubmission(sub, editId || null);
+    else localUpsert(sub, editId || null);
+    closeModal('formBackdrop');
+    toast(editId ? 'Article updated!' : 'Article added!', 'success');
+  } catch(err) {
+    toast('Error saving: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false; lbl.textContent = 'Save Article';
+  }
+}
+
+/* ─── DETAIL VIEW ────────────────────────────────────── */
+function viewDetail(id) {
+  const s = submissions.find(x => x.id === id); if (!s) return;
+  document.getElementById('detailTitle').textContent = s.website_name;
+  document.getElementById('detailEditBtn').onclick = () => openEditModal(id);
+
+  const f = (label, val, link) => {
+    const display = link && val
+      ? `<a href="${esc(val)}" target="_blank" rel="noopener" style="color:var(--accent);word-break:break-all">${esc(val)}</a>`
+      : (val ? esc(val) : '<span style="color:var(--text-muted)">—</span>');
+    return `<div class="detail-field"><div class="detail-field-label">${label}</div><div class="detail-field-value">${display}</div></div>`;
+  };
+  const fBadge = (label, html) => `<div class="detail-field"><div class="detail-field-label">${label}</div><div class="detail-field-value">${html}</div></div>`;
+  const section = (title, content) => !content ? '' : `<div class="detail-section"><h4>${title}</h4><div class="detail-text">${esc(content)}</div></div>`;
+  const notesSection = (title, content) => !content ? '' : `<div class="detail-section"><h4>${title}</h4>
+    <div class="notes-expand" id="notes-${id}"><div class="detail-text">${esc(content)}</div></div>
+    <button class="notes-toggle" onclick="toggleNotes('${id}')">Show more ↓</button>
+  </div>`;
+
+  const lastUpd = s.updated_at ? new Date(s.updated_at).toLocaleString() : null;
+
+  document.getElementById('detailBody').innerHTML = `
+    <div class="detail-section"><h4>Basic Info</h4>
+      <div class="detail-meta">
+        ${f('Website', s.website_name)}
+        ${f('Client', s.client_name)}
+        ${f('Email', s.email)}
+        ${f('Submission URL', s.website_link, true)}
+        ${fBadge('Content Type', s.content_type ? `<span class="badge badge-type-${s.content_type}">${esc(s.content_type)}</span>` : '—')}
+        ${fBadge('Priority', priBadge(s))}
+        ${f('Word Count', s.word_count)}
+        ${f('Deadline', s.deadline)}
+      </div>
+    </div>
+
+    <div class="detail-section"><h4>Draft Stage</h4>
+      <div class="detail-meta">
+        ${fBadge('Draft Status', draftBadge(s))}
+        ${f('Draft Link', s.draft_link, true)}
+        ${f('Writer', s.writer)}
+        ${f('Editor / QA', s.editor)}
+      </div>
+    </div>
+
+    <div class="detail-section"><h4>QA &amp; Editing</h4>
+      <div class="detail-meta">
+        ${fBadge('QA Status', qaBadge(s))}
+        ${fBadge('Publication Status', s.status ? `<span class="badge badge-${s.status}">${esc(s.status)}</span>` : '—')}
+      </div>
+      ${s.qa_notes ? `<div style="margin-top:10px"><div class="notes-expand" id="qa-${id}"><div class="detail-text">${esc(s.qa_notes)}</div></div><button class="notes-toggle" onclick="toggleNotes('qa-${id}')">Show more ↓</button></div>` : ''}
+    </div>
+
+    <div class="detail-section"><h4>Publishing</h4>
+      <div class="detail-meta">
+        ${fBadge('Pub Status', s.publication_status ? `<span class="badge badge-${s.publication_status}">${esc(s.publication_status)}</span>` : '—')}
+        ${f('Submission Date', s.submission_date)}
+        ${f('Published Link', s.published_link, true)}
+        ${f('Last Updated', lastUpd)}
+      </div>
+    </div>
+
+    <div class="detail-section"><h4>Payment</h4>
+      <div class="detail-meta">
+        ${fBadge('Status', payBadge(s))}
+        ${f('Rate', s.rate)}
+        ${f('Total', s.total_payment)}
+      </div>
+    </div>
+
+    ${section('Requirements & Guidelines', s.requirements)}
+    ${section('Topics / Categories', s.topics)}
+    ${section('Tips & Notes', s.tips)}
+    ${section('Article Template', s.template)}
+  `;
+  openModal('detailBackdrop');
+}
+
+function toggleNotes(uid) {
+  const el = document.getElementById('notes-' + uid) || document.getElementById(uid);
+  if (!el) return;
+  const open = el.classList.toggle('open');
+  el.nextElementSibling.textContent = open ? 'Show less ↑' : 'Show more ↓';
+}
+
+/* ─── DELETE ─────────────────────────────────────────── */
+let pendingDeleteId = null;
+
+function confirmDelete(id) {
+  const s = submissions.find(x => x.id === id); if (!s) return;
+  pendingDeleteId = id;
+  document.getElementById('deleteSiteName').textContent = s.website_name;
+  document.getElementById('confirmDeleteBtn').onclick = performDelete;
+  openModal('deleteBackdrop');
+}
+
+async function performDelete() {
+  if (!pendingDeleteId) return;
+  const btn = document.getElementById('confirmDeleteBtn');
+  btn.disabled = true;
+  btn.querySelector('span').textContent = ' Deleting…';
+  try {
+    if (useSupabase) await removeSubmission(pendingDeleteId);
+    else localDelete(pendingDeleteId);
+    closeModal('deleteBackdrop');
+    toast('Article removed.', 'success');
+  } catch(err) {
+    toast('Error: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.querySelector('span').textContent = ' Yes, delete';
+    pendingDeleteId = null;
+  }
+}
+
+/* ─── EXPORT ─────────────────────────────────────────── */
+function exportData() {
+  const blob = new Blob([JSON.stringify(submissions, null, 2)], { type: 'application/json' });
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(blob),
+    download: `article-tracker-${new Date().toISOString().split('T')[0]}.json`
+  });
+  a.click();
+  toast('Export downloaded!', 'success');
+}
+
+/* ─── TOAST ──────────────────────────────────────────── */
+function toast(msg, type = 'info') {
+  const icons = {
+    success: `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" style="width:15px;height:15px;flex-shrink:0"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`,
+    error:   `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;flex-shrink:0"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`,
+    info:    `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;flex-shrink:0"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
+  };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `${icons[type] || ''} ${esc(msg)}`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+/* ─── SAMPLE DATA ────────────────────────────────────── */
+function getSampleData() {
+  return [
+    {
+      id: crypto.randomUUID(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      website_name: 'A Fine Parent', client_name: 'Parenting Media Co.', email: 'articles@afineparent.com',
+      website_link: 'https://afineparent.com/write', content_type: 'Blog', priority: 'High',
+      word_count: '1,500–3,000', status: 'Open', deadline: 'May 10, 2025',
+      draft_link: 'https://docs.google.com/example', draft_status: 'In Progress',
+      qa_status: 'Pending QA', qa_notes: 'Needs stronger hook in intro. Check SEO keywords.',
+      writer: 'Jane Doe', editor: 'Mark Lee',
+      submission_date: null, published_link: null, publication_status: null,
+      rate: '$0.05/word', total_payment: '$100', payment_status: 'Pending',
+      requirements: '• Powerfully written personal anecdote\n• Unique list of lessons learned\n• Solid backing with references\n• Original content only',
+      topics: 'Positive Parenting, Child Psychology, Family Culture',
+      tips: '• Read articles on site first\n• Make it conversational\n• Include personal experience',
+      template: '1. Personal anecdote\n2. Lessons learned\n3. Research references\n4. Action plan'
+    },
+    {
+      id: crypto.randomUUID(), created_at: new Date(Date.now()-86400000).toISOString(), updated_at: new Date().toISOString(),
+      website_name: 'Grown and Flown', client_name: null, email: 'helene@grownandflown.com',
+      website_link: 'https://grownandflown.com/write-for-us/', content_type: 'SEO', priority: 'Medium',
+      word_count: '700–900', status: 'Submitted', deadline: 'Ongoing',
+      draft_link: null, draft_status: 'Ready for Review',
+      qa_status: 'Approved', qa_notes: null,
+      writer: 'Sarah K.', editor: 'Mark Lee',
+      submission_date: '2025-04-15', published_link: null, publication_status: 'Submitted',
+      rate: '$75 flat', total_payment: '$75', payment_status: 'Invoiced',
+      requirements: '• Original content\n• Well-told stories\n• Relatable humor or expert content',
+      topics: 'Parenting stories, Humor, Expert content',
+      tips: '• Submit via Submittable\n• Include postal address for payment',
+      template: null
+    },
+    {
+      id: crypto.randomUUID(), created_at: new Date(Date.now()-172800000).toISOString(), updated_at: new Date().toISOString(),
+      website_name: 'HubSpot Blog', client_name: 'HubSpot', email: 'guest@hubspot.com',
+      website_link: 'https://blog.hubspot.com/contribute', content_type: 'Copy', priority: 'High',
+      word_count: '2,000+', status: 'Accepted', deadline: null,
+      draft_link: 'https://docs.google.com/another-doc', draft_status: 'Needs Revision',
+      qa_status: 'Rejected', qa_notes: 'Tone too informal. Needs more data-backed claims. Add 2 more stats from 2024 reports.',
+      writer: 'Alex B.', editor: 'Mark Lee',
+      submission_date: '2025-03-28', published_link: null, publication_status: 'Accepted',
+      rate: '$150 flat', total_payment: '$150', payment_status: 'Paid',
+      requirements: '• Data-driven\n• Include original research\n• Optimized for search', topics: 'Marketing, B2B, SaaS', tips: null, template: null
+    }
+  ];
+}
+
+/* ─── UTILS ──────────────────────────────────────────── */
+function esc(str) {
+  return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ─── BOOT ───────────────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', () => { initSupabase(); });
+</script>
+</body>
+</html>

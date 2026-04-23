@@ -1,0 +1,12 @@
+{
+  "name": "article-submission-tracker",
+  "version": "2.0.0",
+  "description": "Track article submission opportunities with Supabase backend",
+  "scripts": {
+    "build": "node generate-env.js",
+    "dev": "npx serve ."
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
